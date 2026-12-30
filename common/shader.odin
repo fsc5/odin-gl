@@ -1,11 +1,21 @@
 package common
 
+import "core:mem"
 import "core:math/linalg"
 import "core:fmt"
 import "core:os"
 import "core:strings"
 import gl "vendor:OpenGL"
 
+
+Shader_Material :: struct {
+	ambient, diffuse, specular : linalg.Vector3f32,
+	shininess: f32
+}
+
+Shader_Light :: struct {
+	position, ambient, diffuse, specular : linalg.Vector3f32
+}
 
 set_bool :: proc(program: u32, name: string, value: bool) {
 	nameC := strings.clone_to_cstring(name)
@@ -32,6 +42,21 @@ set_vec3 :: proc(program: u32, name: string, value: ^linalg.Vector3f32) {
 	defer delete(nameC)
 	gl.Uniform3fv(gl.GetUniformLocation(program, nameC), 1, raw_data(value))
 }
+
+set_material :: proc(program: u32, value:^Shader_Material, base: string = "material") {
+	set_vec3(program,strings.concatenate({base, ".ambient"}   , context.temp_allocator), &value.ambient)
+	set_vec3(program, strings.concatenate({base, ".diffuse"}  ,  context.temp_allocator),   &value.diffuse)
+	set_vec3(program, strings.concatenate({base, ".specular"} ,  context.temp_allocator),   &value.specular)
+	set_float(program,strings.concatenate({base, ".shininess"},  context.temp_allocator),  value.shininess)
+}
+
+set_light :: proc(program: u32, value:^Shader_Light, base: string = "light") {
+	set_vec3(program,strings.concatenate({base, ".ambient"}   , context.temp_allocator), &value.ambient)
+	set_vec3(program, strings.concatenate({base, ".diffuse"}  ,  context.temp_allocator),   &value.diffuse)
+	set_vec3(program, strings.concatenate({base, ".specular"} ,  context.temp_allocator),   &value.specular)
+	set_vec3(program,strings.concatenate({base, ".position"},  context.temp_allocator),  &value.position)
+}
+
 
 compile_prog :: proc(vertex_path, fragment_path: string) -> (id: u32, err: os.Error) {
 	vertex_data := os.read_entire_file_from_path(vertex_path, context.allocator) or_return

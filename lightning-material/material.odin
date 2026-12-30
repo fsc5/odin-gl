@@ -3,9 +3,7 @@ package main
 import cm "../common"
 import gl "vendor:OpenGL"
 import "vendor:glfw"
-import img "core:image"
-import "core:image/jpeg"
-import "core:bytes"
+import vmem "core:mem/virtual"
 import "core:math"
 import "core:math/linalg"
 import "base:runtime"
@@ -149,13 +147,16 @@ main :: proc() {
 	defer gl.DeleteVertexArrays(1, &light_vao)
 
 	// Render loop
+	arena: vmem.Arena
+	arena_err := vmem.arena_init_growing(&arena, 4000)
+	assert(arena_err == nil)
+
 	gl.Enable(gl.DEPTH_TEST)
-
-
-	light_pos := linalg.Vector3f32{0, 0, 2}
+	light_pos := linalg.Vector3f32{1.2, 1, 2}
 
 	delta_time, last_frame :f32 = 0, 0
 	for !glfw.WindowShouldClose(window) {
+		context.temp_allocator = vmem.arena_allocator(&arena)
 		glfw.PollEvents()
 		current_frame := cast(f32)glfw.GetTime();
         delta_time = current_frame - last_frame;
@@ -172,7 +173,7 @@ main :: proc() {
 		gl.BindVertexArray(light_vao)
 
 		light_radius: f32 = 2
-		light_pos = linalg.Vector3f32{light_radius * math.sin(cast(f32)glfw.GetTime()), light_radius * math.cos(cast(f32)glfw.GetTime()), 0}
+		//light_pos = linalg.Vector3f32{light_radius * math.sin(cast(f32)glfw.GetTime()), light_radius * math.cos(cast(f32)glfw.GetTime()), 0}
 		light_trafo := linalg.matrix4_translate_f32(light_pos) * linalg.matrix4_scale_f32({0.2, 0.2, 0.2})
 
 		cm.set_matrix4f32(light_prog, "model", &light_trafo)
@@ -185,20 +186,38 @@ main :: proc() {
 
 		identity := linalg.MATRIX4F32_IDENTITY
 
+		object_material := cm.Shader_Material {
+			ambient= {1,0.5,0.31},
+			diffuse = {1,0.5,0.31},
+			specular = {0.5,0.5,0.5},
+			shininess = 32
+		}
+		cm.set_material(object_prog, &object_material)
+
+
+		lightColor := linalg.Vector3f32{math.sin(current_frame * 2), math.sin(current_frame * 0.7), math.sin(current_frame * 1.3) * 1.3}
+
+		light_params := cm.Shader_Light {
+			position = light_pos,
+			ambient = lightColor * {0.5, 0.5, 0.5} * {0.2, 0.2, 0.2},
+			diffuse = lightColor * {0.5, 0.5, 0.5},
+			specular = {1,1,1}
+		}
+		cm.set_light(object_prog, &light_params)
 
 		normal_matrix := linalg.matrix4_inverse_transpose_f32(identity)
 		cm.set_matrix4f32(object_prog, "model", &identity)
 		cm.set_matrix4f32(object_prog, "normalMatrix", &normal_matrix)
 		cm.set_matrix4f32(object_prog, "view", &look_at)
 		cm.set_matrix4f32(object_prog, "projection", &projection)
-		cm.set_vec3(object_prog, "objectColor", &{1, 0.5, 0.31})
-		cm.set_vec3(object_prog, "lightColor", &{1, 1, 1})
-		cm.set_vec3(object_prog, "lightPos", &light_pos)
 		cm.set_vec3(object_prog, "viewPos", &camera.position)
 		gl.DrawArrays(gl.TRIANGLES, 0,36)
 
 		// Render screen with background color.
 		glfw.SwapBuffers(window)
+
+		// Free frame allocator
+		vmem.arena_free_all(&arena)
 	}
 }
 

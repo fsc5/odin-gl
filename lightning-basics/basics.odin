@@ -152,7 +152,7 @@ main :: proc() {
 	gl.Enable(gl.DEPTH_TEST)
 
 
-	light_pos := linalg.Vector3f32{0, 0, 2}
+	light_pos := linalg.Vector3f32{1.2, 1.2, 2}
 
 	delta_time, last_frame :f32 = 0, 0
 	for !glfw.WindowShouldClose(window) {
@@ -196,6 +196,7 @@ main :: proc() {
 		cm.set_vec3(object_prog, "lightPos", &light_pos)
 		cm.set_vec3(object_prog, "viewPos", &camera.position)
 		gl.DrawArrays(gl.TRIANGLES, 0,36)
+
 
 		// Render screen with background color.
 		glfw.SwapBuffers(window)
